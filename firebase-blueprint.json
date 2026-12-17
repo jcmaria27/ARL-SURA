@@ -1,0 +1,491 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Shared anonymous organization workspace accessible from any device using its link (?espacio=workspaceId) with Firebase Anonymous Auth.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Unique workspace identifier matching the document ID.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable workspace or organization name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Firebase Auth UID (anonymous or signed-in) that initialized the workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace metadata was last updated."
+        }
+      },
+      "required": ["workspaceId", "label", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceWorker": {
+      "title": "WorkspaceWorker",
+      "description": "Personnel record stored inside a shared anonymous workspace with ARL SURA status, latest file metadata, version tracking, and resume metadata.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace identifier.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID (anonymous or signed-in) of the last writer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Client application identifier for the worker.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Full name of the worker.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "tipoDoc": {
+          "type": "string",
+          "description": "Document type code.",
+          "enum": ["CC", "CE", "TI", "PT", "PA", "NIT"]
+        },
+        "documento": {
+          "type": "string",
+          "description": "Sanitized identification document number.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "estado": {
+          "type": "string",
+          "description": "Current ARL SURA lookup status.",
+          "enum": ["pendiente", "descargado", "sin_afiliacion", "error"]
+        },
+        "observacion": {
+          "type": "string",
+          "description": "Notes or latest ARL SURA lookup observation.",
+          "maxLength": 500
+        },
+        "lista": {
+          "type": "string",
+          "description": "Optional plant, site, or list group name.",
+          "maxLength": 80
+        },
+        "pdfFileName": {
+          "type": "string",
+          "description": "Latest saved ARL certificate PDF filename.",
+          "maxLength": 200
+        },
+        "pdfSize": {
+          "type": "number",
+          "description": "Size in bytes of the latest ARL certificate PDF."
+        },
+        "arlPeriod": {
+          "type": "string",
+          "description": "Monthly period tag (YYYY-MM) of the latest ARL PDF or empty string.",
+          "maxLength": 16,
+          "pattern": "^$|^\\d{4}-\\d{2}$"
+        },
+        "arlVersion": {
+          "type": "number",
+          "description": "Counter incremented each time the worker ARL file is updated."
+        },
+        "lastSearchedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the most recent lookup or empty string.",
+          "maxLength": 40
+        },
+        "hvFileName": {
+          "type": "string",
+          "description": "Latest saved resume (Hoja de Vida) PDF filename.",
+          "maxLength": 200
+        },
+        "hvSize": {
+          "type": "number",
+          "description": "Size in bytes of the latest resume PDF."
+        },
+        "hvUpdatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the most recent resume update or empty string.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker record was last updated."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "updatedBy",
+        "workerId",
+        "nombre",
+        "tipoDoc",
+        "documento",
+        "estado",
+        "observacion",
+        "lista",
+        "pdfFileName",
+        "pdfSize",
+        "arlPeriod",
+        "arlVersion",
+        "lastSearchedAt",
+        "hvFileName",
+        "hvSize",
+        "hvUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceArlFile": {
+      "title": "WorkspaceArlFile",
+      "description": "Online persisted ARL certificate PDF inside a shared anonymous workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace identifier.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID (anonymous or signed-in) of the last writer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerDocId": {
+          "type": "string",
+          "description": "Matching document ID of the worker in /workspaces/{workspaceId}/workers.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documento": {
+          "type": "string",
+          "description": "Sanitized identification document number.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Expected PDF filename for this worker.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the certificate document.",
+          "enum": ["application/pdf"]
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Raw PDF file size in bytes (max 550000 bytes)."
+        },
+        "arlPeriod": {
+          "type": "string",
+          "description": "Monthly period tag (YYYY-MM) or empty string.",
+          "maxLength": 16,
+          "pattern": "^$|^\\d{4}-\\d{2}$"
+        },
+        "arlVersion": {
+          "type": "number",
+          "description": "Version number of this ARL certificate."
+        },
+        "pdfBase64": {
+          "type": "string",
+          "description": "Base64-encoded PDF content strictly bounded to stay under Firestore 1 MiB limit.",
+          "minLength": 20,
+          "maxLength": 760000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the file record was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the file record was last replaced."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "updatedBy",
+        "workerDocId",
+        "documento",
+        "fileName",
+        "mimeType",
+        "fileSize",
+        "arlPeriod",
+        "arlVersion",
+        "pdfBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceConsultation": {
+      "title": "WorkspaceConsultation",
+      "description": "Immutable log entry recording each search or file update performed in a shared anonymous workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace identifier.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Firebase Auth UID (anonymous or signed-in) that recorded this consultation.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerDocId": {
+          "type": "string",
+          "description": "Firestore document ID of the worker in /workspaces/{workspaceId}/workers.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Worker display name at the time of consultation.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "documento": {
+          "type": "string",
+          "description": "Sanitized document number of the worker.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Type of search or update performed.",
+          "enum": ["arl_sura", "arl_manual", "hv_search", "hv_manual", "datos_actualizados"]
+        },
+        "resultStatus": {
+          "type": "string",
+          "description": "Outcome of the search or update.",
+          "enum": ["descargado", "sin_afiliacion", "error", "actualizado"]
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Updated PDF filename if a file was saved.",
+          "maxLength": 200
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Size in bytes of the updated file."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short Spanish description of what changed during the search.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the consultation occurred."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "createdBy",
+        "workerDocId",
+        "workerName",
+        "documento",
+        "kind",
+        "resultStatus",
+        "fileName",
+        "fileSize",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Legacy per-user personnel record with ARL SURA status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tipoDoc": { "type": "string", "enum": ["CC", "CE", "TI", "PT", "PA", "NIT"] },
+        "documento": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9\\-]+$" },
+        "estado": { "type": "string", "enum": ["pendiente", "descargado", "sin_afiliacion", "error"] },
+        "observacion": { "type": "string", "maxLength": 500 },
+        "lista": { "type": "string", "maxLength": 80 },
+        "pdfFileName": { "type": "string", "maxLength": 200 },
+        "pdfSize": { "type": "number" },
+        "arlPeriod": { "type": "string", "maxLength": 16, "pattern": "^$|^\\d{4}-\\d{2}$" },
+        "arlVersion": { "type": "number" },
+        "lastSearchedAt": { "type": "string", "maxLength": 40 },
+        "hvFileName": { "type": "string", "maxLength": 200 },
+        "hvSize": { "type": "number" },
+        "hvUpdatedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "workerId",
+        "nombre",
+        "tipoDoc",
+        "documento",
+        "estado",
+        "observacion",
+        "lista",
+        "pdfFileName",
+        "pdfSize",
+        "arlPeriod",
+        "arlVersion",
+        "lastSearchedAt",
+        "hvFileName",
+        "hvSize",
+        "hvUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ArlFile": {
+      "title": "ArlFile",
+      "description": "Legacy per-user ARL certificate PDF.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerDocId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documento": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "enum": ["application/pdf"] },
+        "fileSize": { "type": "number" },
+        "arlPeriod": { "type": "string", "maxLength": 16, "pattern": "^$|^\\d{4}-\\d{2}$" },
+        "arlVersion": { "type": "number" },
+        "pdfBase64": { "type": "string", "minLength": 20, "maxLength": 760000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "workerDocId",
+        "documento",
+        "fileName",
+        "mimeType",
+        "fileSize",
+        "arlPeriod",
+        "arlVersion",
+        "pdfBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Legacy per-user consultation log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerDocId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "documento": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9\\-]+$" },
+        "kind": { "type": "string", "enum": ["arl_sura", "arl_manual", "hv_search", "hv_manual", "datos_actualizados"] },
+        "resultStatus": { "type": "string", "enum": ["descargado", "sin_afiliacion", "error", "actualizado"] },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileSize": { "type": "number" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "workerDocId",
+        "workerName",
+        "documento",
+        "kind",
+        "resultStatus",
+        "fileName",
+        "fileSize",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Shared anonymous workspace root document (non-enumerable: list denied)."
+    },
+    "/workspaces/{workspaceId}/workers/{workerDocId}": {
+      "schema": { "$ref": "#/entities/WorkspaceWorker" },
+      "description": "Shared anonymous workspace personnel roster and latest ARL/HV metadata."
+    },
+    "/workspaces/{workspaceId}/arlFiles/{workerDocId}": {
+      "schema": { "$ref": "#/entities/WorkspaceArlFile" },
+      "description": "Shared anonymous workspace ARL certificate PDFs stored separately from roster metadata."
+    },
+    "/workspaces/{workspaceId}/consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/WorkspaceConsultation" },
+      "description": "Shared anonymous workspace append-only consultation history."
+    },
+    "/users/{userId}/workers/{workerDocId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Legacy per-user private personnel roster."
+    },
+    "/users/{userId}/arlFiles/{workerDocId}": {
+      "schema": { "$ref": "#/entities/ArlFile" },
+      "description": "Legacy per-user private ARL certificate PDFs."
+    },
+    "/users/{userId}/consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/Consultation" },
+      "description": "Legacy per-user private consultation history."
+    }
+  }
+}

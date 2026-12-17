@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "Worker": {
+      "title": "Worker",
+      "description": "Saved personnel record with ARL SURA status, latest file metadata, version tracking, and resume metadata for consultation and automatic updates on new searches.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated owner UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Client application identifier for the worker.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Full name of the worker.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "tipoDoc": {
+          "type": "string",
+          "description": "Document type code.",
+          "enum": ["CC", "CE", "TI", "PT", "PA", "NIT"]
+        },
+        "documento": {
+          "type": "string",
+          "description": "Sanitized identification document number.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "estado": {
+          "type": "string",
+          "description": "Current ARL SURA lookup status.",
+          "enum": ["pendiente", "descargado", "sin_afiliacion", "error"]
+        },
+        "observacion": {
+          "type": "string",
+          "description": "Notes or latest ARL SURA lookup observation.",
+          "maxLength": 500
+        },
+        "lista": {
+          "type": "string",
+          "description": "Optional plant, site, or list group name.",
+          "maxLength": 80
+        },
+        "pdfFileName": {
+          "type": "string",
+          "description": "Latest saved ARL certificate PDF filename.",
+          "maxLength": 200
+        },
+        "pdfSize": {
+          "type": "number",
+          "description": "Size in bytes of the latest ARL certificate PDF."
+        },
+        "arlPeriod": {
+          "type": "string",
+          "description": "Monthly period tag (YYYY-MM) of the latest ARL PDF or empty string.",
+          "maxLength": 16,
+          "pattern": "^$|^\\d{4}-\\d{2}$"
+        },
+        "arlVersion": {
+          "type": "number",
+          "description": "Counter incremented each time the worker ARL file is updated by a new search."
+        },
+        "lastSearchedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the most recent lookup or empty string.",
+          "maxLength": 40
+        },
+        "hvFileName": {
+          "type": "string",
+          "description": "Latest saved resume (Hoja de Vida) PDF filename.",
+          "maxLength": 200
+        },
+        "hvSize": {
+          "type": "number",
+          "description": "Size in bytes of the latest resume PDF."
+        },
+        "hvUpdatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the most recent resume update or empty string.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "workerId",
+        "nombre",
+        "tipoDoc",
+        "documento",
+        "estado",
+        "observacion",
+        "lista",
+        "pdfFileName",
+        "pdfSize",
+        "arlPeriod",
+        "arlVersion",
+        "lastSearchedAt",
+        "hvFileName",
+        "hvSize",
+        "hvUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ArlFile": {
+      "title": "ArlFile",
+      "description": "Online persisted ARL certificate PDF stored separately from worker metadata so downloaded certificates remain available across reloads and devices until a new ARL download replaces them.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated owner UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerDocId": {
+          "type": "string",
+          "description": "Matching document ID of the worker in /users/{userId}/workers.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documento": {
+          "type": "string",
+          "description": "Sanitized identification document number.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Expected PDF filename for this worker.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the certificate document.",
+          "enum": ["application/pdf"]
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Raw PDF file size in bytes (max 550000 bytes to stay safely within Firestore 1 MiB document limits)."
+        },
+        "arlPeriod": {
+          "type": "string",
+          "description": "Monthly period tag (YYYY-MM) or empty string.",
+          "maxLength": 16,
+          "pattern": "^$|^\\d{4}-\\d{2}$"
+        },
+        "arlVersion": {
+          "type": "number",
+          "description": "Version number of this ARL certificate."
+        },
+        "pdfBase64": {
+          "type": "string",
+          "description": "Base64-encoded PDF content strictly bounded to stay under Firestore 1 MiB limit.",
+          "minLength": 20,
+          "maxLength": 760000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the file record was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the file record was last replaced."
+        }
+      },
+      "required": [
+        "ownerId",
+        "workerDocId",
+        "documento",
+        "fileName",
+        "mimeType",
+        "fileSize",
+        "arlPeriod",
+        "arlVersion",
+        "pdfBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Immutable log entry recording each search or file update performed for a worker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated owner UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerDocId": {
+          "type": "string",
+          "description": "Firestore document ID of the worker in /users/{userId}/workers.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Worker display name at the time of consultation.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "documento": {
+          "type": "string",
+          "description": "Sanitized document number of the worker.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Type of search or update performed.",
+          "enum": ["arl_sura", "arl_manual", "hv_search", "hv_manual", "datos_actualizados"]
+        },
+        "resultStatus": {
+          "type": "string",
+          "description": "Outcome of the search or update.",
+          "enum": ["descargado", "sin_afiliacion", "error", "actualizado"]
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Updated PDF filename if a file was saved.",
+          "maxLength": 200
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Size in bytes of the updated file."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short Spanish description of what changed during the search.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the consultation occurred."
+        }
+      },
+      "required": [
+        "ownerId",
+        "workerDocId",
+        "workerName",
+        "documento",
+        "kind",
+        "resultStatus",
+        "fileName",
+        "fileSize",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workers/{workerDocId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Per-user private personnel roster and latest saved ARL/HV file metadata."
+    },
+    "/users/{userId}/arlFiles/{workerDocId}": {
+      "schema": { "$ref": "#/entities/ArlFile" },
+      "description": "Per-user private online storage of downloaded ARL PDF certificates, kept in a separate collection from worker metadata for fast list queries."
+    },
+    "/users/{userId}/consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/Consultation" },
+      "description": "Per-user private append-only consultation and file update history."
+    }
+  }
+}

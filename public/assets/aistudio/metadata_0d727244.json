@@ -1,0 +1,10 @@
+{
+  "name": "ARL GESTIÓN Y PDF UNIR",
+  "description": "Plataforma para gestionar listados de personal, organizar certificados ARL SURA, generar reportes en Excel y empaquetar automatizaciones Playwright.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

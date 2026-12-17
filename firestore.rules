@@ -1,0 +1,725 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything not explicitly matched
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWorkspaceId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDocType(val) {
+      return val in ['CC', 'CE', 'TI', 'PT', 'PA', 'NIT'];
+    }
+
+    function isValidWorkerStatus(val) {
+      return val in ['pendiente', 'descargado', 'sin_afiliacion', 'error'];
+    }
+
+    function isValidConsultationKind(val) {
+      return val in ['arl_sura', 'arl_manual', 'hv_search', 'hv_manual', 'datos_actualizados'];
+    }
+
+    function isValidConsultationResult(val) {
+      return val in ['descargado', 'sin_afiliacion', 'error', 'actualizado'];
+    }
+
+    // --- Shared Anonymous Workspace Validation Blueprints ---
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId',
+        'label',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'workspaceId',
+        'label',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidWorkspaceId(data.workspaceId)
+      && data.workspaceId == workspaceId
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+      && data.createdBy is string && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceWorker(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId',
+        'updatedBy',
+        'workerId',
+        'nombre',
+        'tipoDoc',
+        'documento',
+        'estado',
+        'observacion',
+        'lista',
+        'pdfFileName',
+        'pdfSize',
+        'arlPeriod',
+        'arlVersion',
+        'lastSearchedAt',
+        'hvFileName',
+        'hvSize',
+        'hvUpdatedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'workspaceId',
+        'updatedBy',
+        'workerId',
+        'nombre',
+        'tipoDoc',
+        'documento',
+        'estado',
+        'observacion',
+        'lista',
+        'pdfFileName',
+        'pdfSize',
+        'arlPeriod',
+        'arlVersion',
+        'lastSearchedAt',
+        'hvFileName',
+        'hvSize',
+        'hvUpdatedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidWorkspaceId(data.workspaceId)
+      && data.workspaceId == workspaceId
+      && data.updatedBy is string && data.updatedBy == request.auth.uid
+      && isValidId(data.workerId)
+      && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160
+      && data.tipoDoc is string && isValidDocType(data.tipoDoc)
+      && data.documento is string && data.documento.size() >= 1 && data.documento.size() <= 32 && data.documento.matches('^[a-zA-Z0-9\\-]+$')
+      && data.estado is string && isValidWorkerStatus(data.estado)
+      && data.observacion is string && data.observacion.size() <= 500
+      && data.lista is string && data.lista.size() <= 80
+      && data.pdfFileName is string && data.pdfFileName.size() <= 200
+      && data.pdfSize is number && data.pdfSize >= 0 && data.pdfSize <= 50000000
+      && data.arlPeriod is string && data.arlPeriod.size() <= 16 && data.arlPeriod.matches('^$|^\\d{4}-\\d{2}$')
+      && data.arlVersion is number && data.arlVersion >= 0 && data.arlVersion <= 100000
+      && data.lastSearchedAt is string && data.lastSearchedAt.size() <= 40
+      && data.hvFileName is string && data.hvFileName.size() <= 200
+      && data.hvSize is number && data.hvSize >= 0 && data.hvSize <= 50000000
+      && data.hvUpdatedAt is string && data.hvUpdatedAt.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceArlFile(data, workspaceId, workerDocId) {
+      return data.keys().hasAll([
+        'workspaceId',
+        'updatedBy',
+        'workerDocId',
+        'documento',
+        'fileName',
+        'mimeType',
+        'fileSize',
+        'arlPeriod',
+        'arlVersion',
+        'pdfBase64',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'workspaceId',
+        'updatedBy',
+        'workerDocId',
+        'documento',
+        'fileName',
+        'mimeType',
+        'fileSize',
+        'arlPeriod',
+        'arlVersion',
+        'pdfBase64',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidWorkspaceId(data.workspaceId)
+      && data.workspaceId == workspaceId
+      && data.updatedBy is string && data.updatedBy == request.auth.uid
+      && isValidId(data.workerDocId)
+      && data.workerDocId == workerDocId
+      && data.documento is string && data.documento.size() >= 1 && data.documento.size() <= 32 && data.documento.matches('^[a-zA-Z0-9\\-]+$')
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+      && data.mimeType is string && data.mimeType == 'application/pdf'
+      && data.fileSize is number && data.fileSize >= 1 && data.fileSize <= 550000
+      && data.arlPeriod is string && data.arlPeriod.size() <= 16 && data.arlPeriod.matches('^$|^\\d{4}-\\d{2}$')
+      && data.arlVersion is number && data.arlVersion >= 1 && data.arlVersion <= 100000
+      && data.pdfBase64 is string && data.pdfBase64.size() >= 20 && data.pdfBase64.size() <= 760000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceConsultation(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId',
+        'createdBy',
+        'workerDocId',
+        'workerName',
+        'documento',
+        'kind',
+        'resultStatus',
+        'fileName',
+        'fileSize',
+        'summary',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'workspaceId',
+        'createdBy',
+        'workerDocId',
+        'workerName',
+        'documento',
+        'kind',
+        'resultStatus',
+        'fileName',
+        'fileSize',
+        'summary',
+        'createdAt'
+      ])
+      && isValidWorkspaceId(data.workspaceId)
+      && data.workspaceId == workspaceId
+      && data.createdBy is string && data.createdBy == request.auth.uid
+      && isValidId(data.workerDocId)
+      && data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 160
+      && data.documento is string && data.documento.size() >= 1 && data.documento.size() <= 32 && data.documento.matches('^[a-zA-Z0-9\\-]+$')
+      && data.kind is string && isValidConsultationKind(data.kind)
+      && data.resultStatus is string && isValidConsultationResult(data.resultStatus)
+      && data.fileName is string && data.fileName.size() <= 200
+      && data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 50000000
+      && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+      && data.createdAt is timestamp;
+    }
+
+    // --- Legacy Per-User Validation Blueprints (Anti-Update-Gap) ---
+    function isValidWorker(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'workerId',
+        'nombre',
+        'tipoDoc',
+        'documento',
+        'estado',
+        'observacion',
+        'lista',
+        'pdfFileName',
+        'pdfSize',
+        'arlPeriod',
+        'arlVersion',
+        'lastSearchedAt',
+        'hvFileName',
+        'hvSize',
+        'hvUpdatedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'workerId',
+        'nombre',
+        'tipoDoc',
+        'documento',
+        'estado',
+        'observacion',
+        'lista',
+        'pdfFileName',
+        'pdfSize',
+        'arlPeriod',
+        'arlVersion',
+        'lastSearchedAt',
+        'hvFileName',
+        'hvSize',
+        'hvUpdatedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.workerId)
+      && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160
+      && data.tipoDoc is string && isValidDocType(data.tipoDoc)
+      && data.documento is string && data.documento.size() >= 1 && data.documento.size() <= 32 && data.documento.matches('^[a-zA-Z0-9\\-]+$')
+      && data.estado is string && isValidWorkerStatus(data.estado)
+      && data.observacion is string && data.observacion.size() <= 500
+      && data.lista is string && data.lista.size() <= 80
+      && data.pdfFileName is string && data.pdfFileName.size() <= 200
+      && data.pdfSize is number && data.pdfSize >= 0 && data.pdfSize <= 50000000
+      && data.arlPeriod is string && data.arlPeriod.size() <= 16 && data.arlPeriod.matches('^$|^\\d{4}-\\d{2}$')
+      && data.arlVersion is number && data.arlVersion >= 0 && data.arlVersion <= 100000
+      && data.lastSearchedAt is string && data.lastSearchedAt.size() <= 40
+      && data.hvFileName is string && data.hvFileName.size() <= 200
+      && data.hvSize is number && data.hvSize >= 0 && data.hvSize <= 50000000
+      && data.hvUpdatedAt is string && data.hvUpdatedAt.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidArlFile(data, userId, workerDocId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'workerDocId',
+        'documento',
+        'fileName',
+        'mimeType',
+        'fileSize',
+        'arlPeriod',
+        'arlVersion',
+        'pdfBase64',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'workerDocId',
+        'documento',
+        'fileName',
+        'mimeType',
+        'fileSize',
+        'arlPeriod',
+        'arlVersion',
+        'pdfBase64',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.workerDocId)
+      && data.workerDocId == workerDocId
+      && data.documento is string && data.documento.size() >= 1 && data.documento.size() <= 32 && data.documento.matches('^[a-zA-Z0-9\\-]+$')
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+      && data.mimeType is string && data.mimeType == 'application/pdf'
+      && data.fileSize is number && data.fileSize >= 1 && data.fileSize <= 550000
+      && data.arlPeriod is string && data.arlPeriod.size() <= 16 && data.arlPeriod.matches('^$|^\\d{4}-\\d{2}$')
+      && data.arlVersion is number && data.arlVersion >= 1 && data.arlVersion <= 100000
+      && data.pdfBase64 is string && data.pdfBase64.size() >= 20 && data.pdfBase64.size() <= 760000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidConsultation(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'workerDocId',
+        'workerName',
+        'documento',
+        'kind',
+        'resultStatus',
+        'fileName',
+        'fileSize',
+        'summary',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'workerDocId',
+        'workerName',
+        'documento',
+        'kind',
+        'resultStatus',
+        'fileName',
+        'fileSize',
+        'summary',
+        'createdAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == request.auth.uid
+      && data.ownerId == userId
+      && isValidId(data.workerDocId)
+      && data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 160
+      && data.documento is string && data.documento.size() >= 1 && data.documento.size() <= 32 && data.documento.matches('^[a-zA-Z0-9\\-]+$')
+      && data.kind is string && isValidConsultationKind(data.kind)
+      && data.resultStatus is string && isValidConsultationResult(data.resultStatus)
+      && data.fileName is string && data.fileName.size() <= 200
+      && data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 50000000
+      && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /workspaces/{workspaceId} (Shared Anonymous Workspace Root) ---
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && (resource == null || existing().workspaceId == workspaceId);
+
+      // Never allow listing/enumerating workspaces
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && existing().workspaceId == workspaceId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /workspaces/{workspaceId}/workers/{workerDocId} ---
+    match /workspaces/{workspaceId}/workers/{workerDocId} {
+      allow get: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().workspaceId == workspaceId);
+
+      allow list: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && resource.data.workspaceId == workspaceId;
+
+      allow create: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && isValidWorkspaceWorker(incoming(), workspaceId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId));
+
+      allow update: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && isValidWorkspaceWorker(incoming(), workspaceId)
+        && existing().workspaceId == workspaceId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update worker profile, status, list, or notes
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'updatedBy',
+            'nombre',
+            'tipoDoc',
+            'documento',
+            'estado',
+            'observacion',
+            'lista',
+            'updatedAt'
+          ])
+          ||
+          // Action 2: Update ARL file and lookup outcome
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'updatedBy',
+            'estado',
+            'observacion',
+            'pdfFileName',
+            'pdfSize',
+            'arlPeriod',
+            'arlVersion',
+            'lastSearchedAt',
+            'updatedAt'
+          ])
+          ||
+          // Action 3: Update Hoja de Vida (HV) metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'updatedBy',
+            'hvFileName',
+            'hvSize',
+            'hvUpdatedAt',
+            'updatedAt'
+          ])
+          ||
+          // Action 4: Full record sync from list import / cloud merge
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'updatedBy',
+            'workerId',
+            'nombre',
+            'tipoDoc',
+            'documento',
+            'estado',
+            'observacion',
+            'lista',
+            'pdfFileName',
+            'pdfSize',
+            'arlPeriod',
+            'arlVersion',
+            'lastSearchedAt',
+            'hvFileName',
+            'hvSize',
+            'hvUpdatedAt',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().workspaceId == workspaceId);
+    }
+
+    // --- Collection: /workspaces/{workspaceId}/arlFiles/{workerDocId} ---
+    match /workspaces/{workspaceId}/arlFiles/{workerDocId} {
+      allow get: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().workspaceId == workspaceId);
+
+      allow list: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && resource.data.workspaceId == workspaceId;
+
+      allow create: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && isValidWorkspaceArlFile(incoming(), workspaceId, workerDocId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/workers/$(workerDocId));
+
+      allow update: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && isValidWorkspaceArlFile(incoming(), workspaceId, workerDocId)
+        && existing().workspaceId == workspaceId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().workerDocId == existing().workerDocId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'updatedBy',
+          'documento',
+          'fileName',
+          'mimeType',
+          'fileSize',
+          'arlPeriod',
+          'arlVersion',
+          'pdfBase64',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().workspaceId == workspaceId);
+    }
+
+    // --- Collection: /workspaces/{workspaceId}/consultations/{consultationId} ---
+    match /workspaces/{workspaceId}/consultations/{consultationId} {
+      allow get: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(consultationId)
+        && (resource == null || existing().workspaceId == workspaceId);
+
+      allow list: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && resource.data.workspaceId == workspaceId;
+
+      allow create: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(consultationId)
+        && isValidWorkspaceConsultation(incoming(), workspaceId)
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/workers/$(incoming().workerDocId));
+
+      // Consultation history is append-only (no tampering)
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidWorkspaceId(workspaceId)
+        && isValidId(consultationId)
+        && (resource == null || existing().workspaceId == workspaceId);
+    }
+
+    // --- Legacy Collection: /users/{userId}/workers/{workerDocId} ---
+    match /users/{userId}/workers/{workerDocId} {
+      allow get: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isOwner(userId)
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && isValidWorker(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && isValidWorker(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nombre',
+            'tipoDoc',
+            'documento',
+            'estado',
+            'observacion',
+            'lista',
+            'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'estado',
+            'observacion',
+            'pdfFileName',
+            'pdfSize',
+            'arlPeriod',
+            'arlVersion',
+            'lastSearchedAt',
+            'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'hvFileName',
+            'hvSize',
+            'hvUpdatedAt',
+            'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'workerId',
+            'nombre',
+            'tipoDoc',
+            'documento',
+            'estado',
+            'observacion',
+            'lista',
+            'pdfFileName',
+            'pdfSize',
+            'arlPeriod',
+            'arlVersion',
+            'lastSearchedAt',
+            'hvFileName',
+            'hvSize',
+            'hvUpdatedAt',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+    }
+
+    // --- Legacy Collection: /users/{userId}/arlFiles/{workerDocId} ---
+    match /users/{userId}/arlFiles/{workerDocId} {
+      allow get: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isOwner(userId)
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && isValidArlFile(incoming(), userId, workerDocId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/workers/$(workerDocId));
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && isValidArlFile(incoming(), userId, workerDocId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().workerDocId == existing().workerDocId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'documento',
+          'fileName',
+          'mimeType',
+          'fileSize',
+          'arlPeriod',
+          'arlVersion',
+          'pdfBase64',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(workerDocId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+    }
+
+    // --- Legacy Collection: /users/{userId}/consultations/{consultationId} ---
+    match /users/{userId}/consultations/{consultationId} {
+      allow get: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(consultationId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isOwner(userId)
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(consultationId)
+        && isValidConsultation(incoming(), userId)
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/workers/$(incoming().workerDocId));
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(consultationId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+    }
+  }
+}
